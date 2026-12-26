@@ -6,23 +6,23 @@ using namespace juce;
 using APVTS = AudioProcessorValueTreeState;
 using tv::NFX;
 
-static const char* kName[NFX] = { "THROW", "REVERSE", "STUTTER", "TAPS", "DEMON", "DOUBLER", "DISTORT", "PHONE", "CHORUS", "REVERB" };
+static const char* kName[NFX] = { "THROW", "REVERSE", "STUTTER", "TAPE STOP", "DEMON", "DOUBLER", "DISTORT", "PHONE", "CHORUS", "REVERB" };
 static const Colour kCol[NFX] = { Colour(0xfff4693a), Colour(0xff4a9df8), Colour(0xff34d399), Colour(0xfffbbf24), Colour(0xff8f7cf6),
                                   Colour(0xff2dd4bf), Colour(0xffef4444), Colour(0xff94a3b8), Colour(0xff84cc16), Colour(0xffe879f9) };
-static const float kDefMix[NFX] = { 0.85f, 0.9f, 1.0f, 0.75f, 1.0f, 0.6f, 0.45f, 1.0f, 0.6f, 0.5f };
-static const double kDefLen[NFX] = { 1, 1, 0.5, 1, 2, 4, 2, 4, 4, 2 };
-static const char* kDivTh[4] = { "1/8", "1/4", "1/4d", "1/2" }; static const char* kDivTp[4] = { "1/16", "1/8", "1/8d", "1/4" }; static const char* kDivSt[3] = { "1/8", "1/16", "1/32" };
+static const float kDefMix[NFX] = { 0.85f, 0.9f, 1.0f, 1.0f, 1.0f, 0.6f, 0.45f, 1.0f, 0.6f, 0.5f };
+static const double kDefLen[NFX] = { 1, 1, 0.25, 1, 2, 4, 2, 4, 4, 2 };
+static const char* kDivTh[4] = { "1/8", "1/4", "1/4d", "1/2" }; static const char* kRep[4] = { "x1", "x2", "x3", "x4" };
 static const int PKMAX = 180224;
 struct Region { int type = 0; double s = 0, e = 0; };
 
-struct Preset { const char* name; int cat; float mix[NFX]; int th, tp, st; };   // cat: 0 CLASSIC 1 SLAP 2 WIDE 3 SPECIAL
+struct Preset { const char* name; int cat; float mix[NFX]; int th, rep; };   // cat: 0 CLASSIC 1 SLAP 2 WIDE 3 SPECIAL;  mix: throw reverse stutter tapestop demon doubler distort phone chorus reverb
 static const Preset kPresets[] = {
-    { "Trap Lead", 0, { .85f, .9f, 1, .75f, 1, .6f, .45f, 1, .6f, .5f }, 1, 1, 1 }, { "Ad-lib Throw", 0, { 1, .9f, 1, .5f, 1, .5f, .3f, 1, .5f, .55f }, 2, 1, 1 },
-    { "Cloud Rap", 0, { .6f, .8f, 1, .6f, .9f, .8f, .2f, 1, .8f, .8f }, 1, 2, 1 },   { "Hard Trap", 0, { .7f, .9f, 1, .8f, 1, .5f, .7f, 1, .4f, .4f }, 1, 0, 2 },
-    { "Slap 1/8", 1, { .7f, .9f, 1, .7f, 1, .4f, .3f, 1, .4f, .3f }, 0, 0, 1 },     { "Dark Slap", 1, { .8f, .9f, 1, .8f, 1, .3f, .5f, 1, .3f, .35f }, 0, 1, 1 },
-    { "Wide Double", 2, { .5f, .9f, 1, .5f, 1, 1, .2f, 1, .9f, .4f }, 1, 1, 1 },    { "Stereo Haze", 2, { .6f, .9f, 1, .7f, 1, .8f, .1f, 1, 1, .9f }, 2, 2, 1 },
-    { "Demon Drop", 3, { .6f, .9f, 1, .5f, 1, .4f, .6f, 1, .3f, .6f }, 1, 1, 1 },   { "Telephone", 3, { .4f, .9f, 1, .5f, 1, .3f, .4f, 1, .3f, .3f }, 1, 1, 1 },
-    { "Reverse Swell", 3, { .5f, 1, 1, .5f, 1, .4f, .2f, 1, .4f, .8f }, 1, 1, 1 }, { "Glitch Vox", 3, { .4f, .9f, 1, .9f, 1, .5f, .5f, 1, .3f, .3f }, 1, 0, 2 } };
+    { "Trap Lead", 0, { .85f, .9f, 1, 1, 1, .6f, .45f, 1, .6f, .5f }, 1, 1 },    { "Ad-lib Throw", 0, { 1, .9f, 1, 1, 1, .5f, .3f, 1, .5f, .55f }, 2, 1 },
+    { "Cloud Rap", 0, { .6f, .8f, 1, 1, .9f, .8f, .2f, 1, .8f, .8f }, 1, 1 },     { "Hard Trap", 0, { .7f, .9f, 1, 1, 1, .5f, .7f, 1, .4f, .4f }, 1, 2 },
+    { "Slap 1/8", 1, { .7f, .9f, 1, 1, 1, .4f, .3f, 1, .4f, .3f }, 0, 1 },        { "Dark Slap", 1, { .8f, .9f, 1, 1, 1, .3f, .5f, 1, .3f, .35f }, 0, 1 },
+    { "Wide Double", 2, { .5f, .9f, 1, 1, 1, 1, .2f, 1, .9f, .4f }, 1, 1 },       { "Stereo Haze", 2, { .6f, .9f, 1, 1, 1, .8f, .1f, 1, 1, .9f }, 2, 1 },
+    { "Demon Drop", 3, { .6f, .9f, 1, 1, 1, .4f, .6f, 1, .3f, .6f }, 1, 1 },      { "Telephone", 3, { .4f, .9f, 1, 1, 1, .3f, .4f, 1, .3f, .3f }, 1, 1 },
+    { "Reverse Swell", 3, { .5f, 1, 1, 1, 1, .4f, .2f, 1, .4f, .8f }, 1, 1 },     { "Glitch Vox", 3, { .4f, .9f, 1, 1, 1, .5f, .5f, 1, .3f, .3f }, 1, 3 } };
 static const int kNPresets = (int)(sizeof(kPresets) / sizeof(kPresets[0]));
 
 static APVTS::ParameterLayout layout()
@@ -31,8 +31,7 @@ static APVTS::ParameterLayout layout()
     for (int k = 0; k < NFX; ++k)
         l.add(std::make_unique<AudioParameterFloat>(ParameterID{ "mix" + String(k), 1 }, String(kName[k]) + " mix", 0.0f, 1.0f, kDefMix[k]));
     l.add(std::make_unique<AudioParameterChoice>(ParameterID{ "thDiv", 1 }, "Throw tempo", StringArray{ "1/8", "1/4", "1/4d", "1/2" }, 1));
-    l.add(std::make_unique<AudioParameterChoice>(ParameterID{ "tpDiv", 1 }, "Taps tempo", StringArray{ "1/16", "1/8", "1/8d", "1/4" }, 1));
-    l.add(std::make_unique<AudioParameterChoice>(ParameterID{ "stDiv", 1 }, "Stutter sillaba", StringArray{ "1/8", "1/16", "1/32" }, 1));
+    l.add(std::make_unique<AudioParameterChoice>(ParameterID{ "stRep", 1 }, "Stutter ripetizioni", StringArray{ "x1", "x2", "x3", "x4" }, 1));
     l.add(std::make_unique<AudioParameterFloat>(ParameterID{ "out", 1 }, "Output", NormalisableRange<float>(-24.0f, 12.0f, 0.1f), 0.0f));
     return l;
 }
@@ -44,7 +43,7 @@ struct TrapVox : AudioProcessor
     std::vector<int16_t> capL, capR; int64_t capN = 0;                                                   // audio registrato (per reverse)
     std::atomic<uint8_t> pk[PKMAX]; std::atomic<int64_t> maxIdx { -1 };                                  // picchi dell'onda (colonne da 256 campioni)
     std::atomic<double> playPpq { 0.0 }, beatS { 24000.0 }; std::atomic<bool> isPlay { false }, hasPos { false }; std::atomic<uint32> lastBlock { 0 };
-    tv::Engine eng; std::vector<uint16_t> mask; std::vector<int> rem; std::vector<int64_t> revSrc; std::vector<float> revG;
+    tv::Engine eng; std::vector<uint16_t> mask; std::vector<tv::Rd> revA, stuA; std::vector<tv::Ts> tsA;
     std::atomic<float>* pm[NFX]; float favs[8][NFX + 3] {}; int nFavs = 0;
 
     TrapVox() : AudioProcessor(BusesProperties().withInput("In", AudioChannelSet::stereo()).withOutput("Out", AudioChannelSet::stereo()))
@@ -56,7 +55,7 @@ struct TrapVox : AudioProcessor
         eng.prepare(rate);
         const int64_t want = (int64_t)(jmin(rate, 96000.0) * 240.0);
         if (want != capN) { capL.assign((size_t) want, 0); capR.assign((size_t) want, 0); capN = want; }
-        const size_t n = (size_t) block + 64; mask.assign(n, 0); rem.assign(n, 0); revSrc.assign(n, -1); revG.assign(n, 0.0f);
+        const size_t n = (size_t) block + 64; mask.assign(n, 0); revA.assign(n, {}); stuA.assign(n, {}); tsA.assign(n, {});
     }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override
@@ -67,7 +66,7 @@ struct TrapVox : AudioProcessor
         ScopedNoDenormals nd;
         const int N = buf.getNumSamples();
         if (buf.getNumChannels() < 2 || N <= 0) return;
-        if ((int) mask.size() < N) { mask.resize((size_t) N); rem.resize((size_t) N); revSrc.resize((size_t) N); revG.resize((size_t) N); }
+        if ((int) mask.size() < N) { mask.resize((size_t) N); revA.resize((size_t) N); stuA.resize((size_t) N); tsA.resize((size_t) N); }
         double bpm = 140.0, ppq0 = 0.0; bool playing = false, pos = false;
         if (auto* ph = getPlayHead())
             if (auto p = ph->getPosition()) {
@@ -78,21 +77,27 @@ struct TrapVox : AudioProcessor
         playPpq = ppq0; isPlay = playing; hasPos = pos; lastBlock = Time::getMillisecondCounter();
 
         const double beat = eng.sr * 60.0 / bpm; beatS = beat;
-        const int64_t idx0 = playing ? (int64_t) std::llround(ppq0 * beat) : 0; const float fr = (float)(eng.sr * 0.01);
+        const int64_t idx0 = playing ? (int64_t) std::llround(ppq0 * beat) : 0; const float fr = (float)(eng.sr * 0.01), fb = (float)(eng.sr * 0.0015), fw = (float)(eng.sr * 0.003);
+        const int reps = (int) v("stRep") + 1;
         const float* inL = buf.getReadPointer(0); const float* inR = buf.getReadPointer(1);
         for (int i = 0; i < N; ++i)
         {
-            uint16_t m = 0; int rm = 0; int64_t rs = -1; float rg = 0.0f;
+            uint16_t m = 0; tv::Rd rv, st; tv::Ts ts;
             if (playing) {
                 const double ppq = ppq0 + i / beat; const int64_t idx = idx0 + i;
                 for (int r = 0; r < nloc; ++r) {
                     const Region& z = loc[(size_t) r];
+                    const int64_t sI = (int64_t) std::llround(z.s * beat), eI = (int64_t) std::llround(z.e * beat), len = jmax<int64_t>(1, eI - sI);
                     if (ppq >= z.s && ppq < z.e) {
                         m |= (uint16_t)(1 << z.type);
-                        if (z.type == tv::STUTTER) rm = jmax(rm, (int)((z.e - ppq) * beat));
-                        else if (z.type == tv::REVERSE) {
-                            const int64_t sI = (int64_t) std::llround(z.s * beat), eI = (int64_t) std::llround(z.e * beat), tau = idx - sI, len = eI - sI;
-                            rs = eI - tau; rg = jmax(0.0f, jmin(1.0f, jmin((float) tau / fr, (float)(len - tau) / fr)));
+                        if (z.type == tv::REVERSE) { const int64_t tau = idx - sI; rv.src = eI - tau; rv.g = 1.0f; rv.w = jmax(0.0f, jmin(1.0f, jmin((float) tau / fr, (float)(len - tau) / fr))); }
+                        else if (z.type == tv::TAPESTOP) { ts.tau = (int)(idx - sI); ts.len = (int) len; }
+                    }
+                    if (z.type == tv::STUTTER) {   // le ripetizioni arrivano PRIMA della zona: copie esatte dell'audio selezionato
+                        const int64_t a = sI - (int64_t) reps * len;
+                        if (idx >= a && idx < sI) {
+                            const int64_t tau = idx - a, o = tau % len; m |= (uint16_t)(1 << tv::STUTTER);
+                            st.src = sI + o; st.g = jmin(1.0f, jmin((float) o / fb, (float)(len - o) / fb)); st.w = jmax(0.0f, jmin(1.0f, jmin((float) tau / fw, (float)(sI - idx) / fw)));
                         }
                     }
                 }
@@ -107,12 +112,12 @@ struct TrapVox : AudioProcessor
                     if (idx > maxIdx.load()) maxIdx = idx;
                 }
             }
-            mask[(size_t) i] = m; rem[(size_t) i] = rm; revSrc[(size_t) i] = rs; revG[(size_t) i] = rg;
+            mask[(size_t) i] = m; revA[(size_t) i] = rv; stuA[(size_t) i] = st; tsA[(size_t) i] = ts;
         }
         tv::Params P; for (int k = 0; k < NFX; ++k) P.mix[k] = pm[k]->load();
-        P.thDiv = (int) v("thDiv"); P.tpDiv = (int) v("tpDiv"); P.stDiv = (int) v("stDiv"); P.outGain = Decibels::decibelsToGain(v("out"));
+        P.thDiv = (int) v("thDiv"); P.outGain = Decibels::decibelsToGain(v("out"));
         const tv::Cap cap { capL.data(), capR.data(), capN };
-        eng.process(buf.getWritePointer(0), buf.getWritePointer(1), N, bpm, mask.data(), rem.data(), revSrc.data(), revG.data(), cap, P);
+        eng.process(buf.getWritePointer(0), buf.getWritePointer(1), N, bpm, mask.data(), revA.data(), stuA.data(), tsA.data(), cap, P);
     }
 
     AudioProcessorEditor* createEditor() override;
@@ -193,7 +198,7 @@ struct Editor : AudioProcessorEditor, Timer
     template <class F> void edit(F f) { SpinLock::ScopedLockType l(p.lock); f(p.regs, p.nRegs); ++p.ver; }
     int countOf(int k) { SpinLock::ScopedLockType l(p.lock); int c = 0; for (int i = 0; i < p.nRegs; ++i) c += p.regs[(size_t) i].type == k; return c; }
     double toBeat(float x) const { return view0 + (x - WAVE.getX()) / ppb; }
-    double unit() const { return snapOn ? (ppb > 45 ? 0.125 : 0.25) : 1.0 / 64.0; }
+    double unit() const { return snapOn ? (ppb > 140 ? 0.03125 : ppb > 45 ? 0.125 : 0.25) : 1.0 / 128.0; }
     double snap(double b) const { return std::round(b / unit()) * unit(); }
     int pick(double t, bool any)
     {
@@ -218,11 +223,11 @@ struct Editor : AudioProcessorEditor, Timer
         int c = 0; for (int i = 0; i < kNPresets; ++i) if (kPresets[i].cat == tab) { if (c == slot) return i; ++c; }
         return 0x7fffffff;
     }
-    void applyVals(const float* mix, int th, int tp, int st) { for (int k = 0; k < NFX; ++k) setNorm("mix" + String(k), mix[k]); setChoice("thDiv", th, 4); setChoice("tpDiv", tp, 4); setChoice("stDiv", st, 3); }
+    void applyVals(const float* mix, int th, int rp) { for (int k = 0; k < NFX; ++k) setNorm("mix" + String(k), mix[k]); setChoice("thDiv", th, 4); setChoice("stRep", rp, 4); }
     void loadPreset(int pi)
     {
-        if (pi >= 0) { applyVals(kPresets[pi].mix, kPresets[pi].th, kPresets[pi].tp, kPresets[pi].st); curPreset = pi; }
-        else { const float* f = p.favs[-pi - 1]; applyVals(f, (int) f[NFX], (int) f[NFX + 1], (int) f[NFX + 2]); curPreset = 1000 + (-pi - 1); }
+        if (pi >= 0) { applyVals(kPresets[pi].mix, kPresets[pi].th, kPresets[pi].rep); curPreset = pi; }
+        else { const float* f = p.favs[-pi - 1]; applyVals(f, (int) f[NFX], (int) f[NFX + 1]); curPreset = 1000 + (-pi - 1); }
     }
     String presetName() { return curPreset < 0 ? String("NONE") : curPreset >= 1000 ? "FAV " + String(curPreset - 999) : String(kPresets[curPreset].name).toUpperCase(); }
 
@@ -256,7 +261,7 @@ struct Editor : AudioProcessorEditor, Timer
           t.startNewSubPath(cx - 3 * d, cy - 6); t.lineTo(cx + 3 * d, cy); t.lineTo(cx - 3 * d, cy + 6); g.strokePath(t, PathStrokeType(2.0f)); }
         paintPresets(g);
         g.setColour(cTxt.withAlpha(0.7f)); g.setFont(11.0f);
-        g.drawText("Scegli un effetto sotto e trascina sull'onda per disegnare la zona   -   rotella = zoom   -   Shift + rotella = scorri   -   tasto destro = cancella", 16, 572, 1000, 16, Justification::left);
+        g.drawText("Scegli un effetto sotto e trascina sull'onda.  STUTTER: disegna la sillaba da ripetere (le copie arrivano prima).  Rotella = zoom, Shift + rotella = scorri, tasto destro = cancella", 16, 572, 1000, 16, Justification::left);
     }
     void paintRuler(Graphics& g)
     {
@@ -275,9 +280,14 @@ struct Editor : AudioProcessorEditor, Timer
         for (int b = (int)view0; b < view0 + r.getWidth() / ppb + 1; ++b) { const float x = r.getX() + (float)((b - view0) * ppb); g.setColour(Colours::white.withAlpha(b % 4 == 0 ? 0.07f : 0.025f)); g.fillRect(x, (float) r.getY(), 1.0f, (float) r.getHeight()); }
         for (const auto& z : zs) {
             const float x0 = r.getX() + (float)((z.s - view0) * ppb), x1 = r.getX() + (float)((z.e - view0) * ppb); const bool s = z.type == sel;
+            if (z.type == tv::STUTTER) {   // anteprima: dove cadono le ripetizioni (prima della zona)
+                const int nr = choice("stRep") + 1; const float wl = x1 - x0;
+                for (int q = 1; q <= nr; ++q) { const Rectangle<float> gr(x0 - q * wl, r.getY() + 6.0f, wl, r.getHeight() - 12.0f);
+                    g.setColour(kCol[z.type].withAlpha(0.07f)); g.fillRoundedRectangle(gr.reduced(0.5f), 5.0f); g.setColour(kCol[z.type].withAlpha(0.45f)); g.drawRoundedRectangle(gr.reduced(0.5f), 5.0f, 1.0f); }
+            }
             const Rectangle<float> zr(x0, r.getY() + 6.0f, x1 - x0, r.getHeight() - 12.0f);
             g.setColour(kCol[z.type].withAlpha(s ? 0.2f : 0.11f)); g.fillRoundedRectangle(zr, 6.0f); g.setColour(kCol[z.type].withAlpha(s ? 1.0f : 0.6f)); g.drawRoundedRectangle(zr, 6.0f, s ? 1.8f : 1.2f);
-            if (x1 - x0 > 64) { g.setFont(bf(9.5f)); g.drawText(kName[z.type], (int) x0 + 8, r.getY() + 9, (int)(x1 - x0) - 12, 12, Justification::left); }
+            if (x1 - x0 > 64 || (z.type == tv::STUTTER && x1 - x0 > 30)) { g.setFont(bf(9.5f)); g.drawText(z.type == tv::STUTTER ? String(kRep[choice("stRep")]) : String(kName[z.type]), (int) x0 + 8, r.getY() + 9, (int)(x1 - x0) - 12, 12, Justification::left); }
         }
         bool any = false;
         for (int x = r.getX() + 2; x < r.getRight(); x += 5) {
@@ -321,8 +331,8 @@ struct Editor : AudioProcessorEditor, Timer
         g.setColour(Colours::white.withAlpha(dim)); g.setFont(bf(11.0f)); g.drawText(kName[k], c.getX() + 12, c.getY() + 11, 80, 14, Justification::left);
         g.setColour(cTxt); g.setFont(bf(8.5f)); g.drawText(n > 0 ? String(n) + (n == 1 ? " AREA" : " AREE") : "OFF", c.getX() + 12, c.getY() + 26, 80, 11, Justification::left);
         g.setColour(n > 0 ? kCol[k] : Colour(0xff34343d)); g.fillEllipse((float) c.getRight() - 22.0f, (float) c.getY() + 12.0f, 10.0f, 10.0f);
-        if (k == tv::THROW || k == tv::TAPS || k == tv::STUTTER) {
-            const String t = k == tv::THROW ? kDivTh[choice("thDiv")] : k == tv::TAPS ? kDivTp[choice("tpDiv")] : kDivSt[choice("stDiv")]; const R pr(c.getX() + 12, c.getY() + 44, 36, 15);
+        if (k == tv::THROW || k == tv::STUTTER) {
+            const String t = k == tv::THROW ? kDivTh[choice("thDiv")] : kRep[choice("stRep")]; const R pr(c.getX() + 12, c.getY() + 44, 36, 15);
             g.setColour(Colour(0xff1c1c24)); g.fillRoundedRectangle(pr.toFloat(), 5.0f); g.setColour(cLine); g.drawRoundedRectangle(pr.toFloat(), 5.0f, 1.0f); g.setColour(Colours::white.withAlpha(0.85f)); g.setFont(bf(9.0f)); g.drawText(t, pr, Justification::centred);
         }
         g.setColour(cTxt); g.setFont(bf(8.5f)); g.drawText("MIX", c.getRight() - 40, c.getY() + 46, 28, 11, Justification::right);
@@ -360,7 +370,7 @@ struct Editor : AudioProcessorEditor, Timer
                 if (e.getNumberOfClicks() >= 2) { setNorm("mix" + String(k), par("mix" + String(k))->getDefaultValue()); return; }
                 drag = DKnob; dragK = k; dragStart = norm("mix" + String(k)); par("mix" + String(k))->beginChangeGesture(); }
             else if (R(c.getX() + 12, c.getY() + 44, 36, 15).contains(pt)) {
-                if (k == tv::THROW) setChoice("thDiv", (choice("thDiv") + 1) % 4, 4); else if (k == tv::TAPS) setChoice("tpDiv", (choice("tpDiv") + 1) % 4, 4); else if (k == tv::STUTTER) setChoice("stDiv", (choice("stDiv") + 1) % 3, 3); }
+                if (k == tv::THROW) setChoice("thDiv", (choice("thDiv") + 1) % 4, 4); else if (k == tv::STUTTER) setChoice("stRep", (choice("stRep") + 1) % 4, 4); }
             return;
         }
         if (arrow().contains(pt)) { cardOff = cardOff == 0 ? 4 : 0; return; }
@@ -370,7 +380,7 @@ struct Editor : AudioProcessorEditor, Timer
             else if (i == 2 && ! redo.empty()) { undo.push_back(getRegs()); setRegs(redo.back()); redo.pop_back(); } else if (i == 3) follow = ! follow; else if (i == 4) snapOn = ! snapOn; return; }
         for (int i = 0; i < 5; ++i) if (tabR(i).contains(pt)) { tab = i; return; }
         for (int i = 0; i < 24; ++i) if (pad(i).contains(pt)) { const int pi = presetAt(i); if (pi != 0x7fffffff) loadPreset(pi); return; }
-        if (saveR().withWidth(230).withX(850).contains(pt) && p.nFavs < 8) { float* f = p.favs[p.nFavs]; for (int k = 0; k < NFX; ++k) f[k] = p.pm[k]->load(); f[NFX] = (float) choice("thDiv"); f[NFX + 1] = (float) choice("tpDiv"); f[NFX + 2] = (float) choice("stDiv"); ++p.nFavs; tab = 4; curPreset = 1000 + p.nFavs - 1; return; }
+        if (saveR().withWidth(230).withX(850).contains(pt) && p.nFavs < 8) { float* f = p.favs[p.nFavs]; for (int k = 0; k < NFX; ++k) f[k] = p.pm[k]->load(); f[NFX] = (float) choice("thDiv"); f[NFX + 1] = (float) choice("stRep"); f[NFX + 2] = 0.0f; ++p.nFavs; tab = 4; curPreset = 1000 + p.nFavs - 1; return; }
         if (outR().expanded(6).contains(pt)) { if (e.getNumberOfClicks() >= 2) setNorm("out", par("out")->getDefaultValue()); else { drag = DOut; setNorm("out", (float)(pt.x - outR().getX()) / outR().getWidth()); } return; }
         if (OVER.contains(pt)) { drag = DOver; overTo(pt.x); return; }
         if (WAVE.contains(pt)) waveDown(e);
@@ -419,7 +429,7 @@ struct Editor : AudioProcessorEditor, Timer
     {
         if (! (WAVE.contains(e.getPosition()) || OVER.contains(e.getPosition()) || LANES.contains(e.getPosition()))) return;
         if (e.mods.isShiftDown() || OVER.contains(e.getPosition())) view0 = jmax(0.0, view0 - (d.deltaX + d.deltaY) * 220.0 / ppb);
-        else { const double tb = toBeat((float) e.x); ppb = jlimit(3.0, 240.0, ppb * (1.0 + d.deltaY * 1.2)); view0 = jmax(0.0, tb - (e.x - WAVE.getX()) / ppb); }
+        else { const double tb = toBeat((float) e.x); ppb = jlimit(3.0, 900.0, ppb * (1.0 + d.deltaY * 1.2)); view0 = jmax(0.0, tb - (e.x - WAVE.getX()) / ppb); }
     }
 };
 
